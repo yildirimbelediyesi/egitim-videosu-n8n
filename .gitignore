@@ -1,0 +1,43 @@
+# Gizli ayarlar
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Yama betiğinin otomatik yedekleri
+n8n/yedek/
+
+# Kurum verisi: ekran görüntüleri, ekran kataloğu, hasat ve sınama verisi (kişisel veri içerebilir)
+cagri/
+ekran/
+ekran_foto/
+ekran_tera/
+sunucu_verisi/
+n8n/sinama/
+senaryo/katalog.md
+senaryo/paket/
+*.jsonl
+*.jsonl.bak
+*.log
+*.zip
+*.png
+*.jpg
+*.mp4
+*.wav
+
+# Python
+__pycache__/
+*.pyc
+
+# Senaryo paketleri ve kaynak zip'leri (kurum verisi)
+*.paket.json
+
+# Düzenleyici ve işletim sistemi dosyaları
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+node_modules/

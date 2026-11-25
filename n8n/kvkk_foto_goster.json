@@ -1,0 +1,87 @@
+{
+  "name": "Eğitim videosu: KVKK fotoğraflarını göster",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6b0f3c1e-2d7a-4c55-9a51-0e3b6f2a9c01",
+      "name": "Elle başlat",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/data/work/*_maske.png",
+        "options": {}
+      },
+      "id": "a3c2d8e4-71b9-4f0a-8e26-5d4c1b7f3e02",
+      "name": "Maskeli fotoğrafları oku",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Dosya adı: <iş adı>_sNN_maske.png. İş adı Date.now() değerinin 36 tabanlı yazımıyla biter;\n// en yeni işin fotoğrafları sahne sırasıyla bırakılır. Belirli bir işe bakmak için IS değişkenine iş adını yazın.\nconst IS = '';\nconst isAdi = i => String(i.binary?.data?.fileName || '').replace(/_s\\d{2}_maske\\.png$/i, '');\nconst damga = ad => parseInt(ad.split('_').pop(), 36) || 0;\nconst hepsi = $input.all().filter(i => i.binary?.data);\nif (!hepsi.length) throw new Error('/data/work içinde maskeli fotoğraf yok.');\nconst isler = [...new Set(hepsi.map(isAdi))].sort((p, q) => damga(q) - damga(p));\nconst secilen = IS || isler[0];\nconst sonuc = hepsi.filter(i => isAdi(i) === secilen)\n  .sort((p, q) => p.binary.data.fileName.localeCompare(q.binary.data.fileName));\nif (!sonuc.length) throw new Error(`\"${secilen}\" adlı iş bulunamadı. Olanlar: ${isler.join(', ')}`);\nreturn sonuc.map(i => ({ json: { dosya: i.binary.data.fileName, is: secilen, digerIsler: isler.filter(x => x !== secilen).slice(0, 10) }, binary: i.binary }));\n"
+      },
+      "id": "e5d4a7b1-93c2-4e8f-a1d6-7b2c9f0e4a04",
+      "name": "Son işin fotoğrafları",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## KVKK fotoğraflarını göster\n**Test workflow** ile çalıştırın. **Son işin fotoğrafları** düğümünün çıktısında **Binary** sekmesini açın; her fotoğrafın yanındaki **View** ile bakın. Yalnızca en son çalıştırmanın fotoğrafları gelir; daha eski bir işe bakmak için düğümdeki `IS` değerine iş adını yazın (çıktıdaki `digerIsler` listesinde).\n\nFotoğraflarda gerçek kayıtlar olabilir: ekran görüntüsü alıp dışarı paylaşmayın.",
+        "height": 240,
+        "width": 520
+      },
+      "id": "c9e1f7a2-58d3-4b6e-b0c4-2f8a6d1e9b03",
+      "name": "Not",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Elle başlat": {
+      "main": [
+        [
+          {
+            "node": "Maskeli fotoğrafları oku",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maskeli fotoğrafları oku": {
+      "main": [
+        [
+          {
+            "node": "Son işin fotoğrafları",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

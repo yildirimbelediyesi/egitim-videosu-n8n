@@ -1,0 +1,223 @@
+{
+  "name": "Eğitim videosu: kaynak yükle",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Eğitim videosu: kaynak yükle",
+        "formDescription": "Bilgisayardaki sunucu_verisi/yukle klasöründeki kaynak_1_4.zip, kaynak_2_4.zip … dosyalarını her seferinde bir tane olmak üzere yükleyin. İçerik sunucuda /data/kaynak klasörüne yazılır; aynı adlı dosyaların üstüne yazılır. Ekran görüntülerinde gerçek kayıtlar olabilir: bu form yalnızca kurum içinden kullanılmalı.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Zip parçası",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".zip",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4f214c3b-17cb-40e6-8454-64bbe04c0e79",
+      "name": "Form: kaynak yükle",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "6ac145a9-138f-5f5c-9fb0-74f31d0faa12"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Yüklenen zip parçasını tek bir \"data\" alanına koyar ve adını denetler.\nconst b = $input.first().binary || {};\nconst dosyalar = Object.values(b);\nif (dosyalar.length !== 1) throw new Error(`Bir seferde tek zip yükleyin (gelen: ${dosyalar.length}).`);\nconst z = dosyalar[0];\nconst m = String(z.fileName || '').match(/^kaynak_(\\d+)_(\\d+)\\.zip$/);\nif (!m) throw new Error(`Beklenen ad kaynak_<n>_<toplam>.zip; gelen: ${z.fileName}. Dosyayı sunucu_verisi/yukle klasöründen, adını değiştirmeden yükleyin.`);\nreturn [{ json: { parca: Number(m[1]), toplam: Number(m[2]), zip: z.fileName }, binary: { data: z } }];\n"
+      },
+      "id": "d5da8657-90ad-453e-a7b2-b85ea9625dea",
+      "name": "Zip parçasını hazırla",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "decompress",
+        "binaryPropertyName": "data",
+        "outputPrefix": "file_"
+      },
+      "id": "317f6385-8607-4226-91cf-0a26c704441f",
+      "name": "Zip'i aç",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zipten çıkan her dosya için bir öğe: önce /data/inbox'a yazılır, sonra medya-worker yerine taşır.\n// ekranlar.json ve kart_zemin.png → kaynak/, <sistem>_<menu_id>.png ve <sistem>_<menu_id>_fNN.png → kaynak/ekran/\nconst it = $input.first();\nconst damga = Date.now().toString(36);\nconst cikti = [];\nfor (const d of Object.values(it.binary || {})) {\n  const ad = String(d.fileName || '');\n  let hedef;\n  if (ad === 'ekranlar.json' || ad === 'kart_zemin.png') hedef = `kaynak/${ad}`;\n  else if (/^(bilimp|teracity)_\\d+(_f\\d{2})?\\.png$/.test(ad)) hedef = `kaynak/ekran/${ad}`;   // liste görüntüsü ve ekran fotoğrafları\n  else throw new Error(`Zipte beklenmeyen dosya: ${ad}`);\n  const gecici = `inbox/kaynak_${damga}_${ad}`;\n  cikti.push({ json: { ad, yaz: `/data/${gecici}`, tasi: { kaynak: gecici, hedef } }, binary: { data: d } });\n}\nif (!cikti.length) throw new Error('Zip boş.');\nreturn cikti;\n"
+      },
+      "id": "40b5d157-0fdc-4704-a6ee-086ed35cd45b",
+      "name": "Dosyaları ayır",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.yaz }}",
+        "options": {}
+      },
+      "id": "19e62454-dbbf-412d-922a-605849e986e1",
+      "name": "Inbox'a yaz",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://medya-worker:8090/tasi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Dosyaları ayır').item.json.tasi) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "033a84ee-08cc-4bba-b97d-b6a3b31c18d7",
+      "name": "Yerine taşı",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Zip parçasını hazırla').first().json;\nconst dosyalar = $('Dosyaları ayır').all().map(i => i.json.ad);\nconst katalog = dosyalar.includes('ekranlar.json');\nreturn [{ json: {\n  mesaj: `${p.zip}: ${dosyalar.length} dosya /data/kaynak klasörüne yüklendi (parça ${p.parca}/${p.toplam}).` +\n    (katalog ? ' Ekran kataloğu (ekranlar.json) bu parçadaydı.' : '') +\n    (p.parca < p.toplam ? ' Kalan parçaları da aynı formla yükleyin.' : ' Bütün parçalar yüklendiyse modül modunu kullanabilirsiniz.'),\n} }];\n"
+      },
+      "id": "543b748b-282a-4fc9-b902-1beb4394f7b7",
+      "name": "Özet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Yüklendi",
+        "completionMessage": "={{ $json.mesaj }}",
+        "options": {}
+      },
+      "id": "ee07299c-5ae8-4732-9db9-6bbec0402b3a",
+      "name": "Yüklendi",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        300
+      ],
+      "webhookId": "f652fd72-acde-51c4-8132-aacf57caa19b"
+    }
+  ],
+  "connections": {
+    "Form: kaynak yükle": {
+      "main": [
+        [
+          {
+            "node": "Zip parçasını hazırla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zip parçasını hazırla": {
+      "main": [
+        [
+          {
+            "node": "Zip'i aç",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zip'i aç": {
+      "main": [
+        [
+          {
+            "node": "Dosyaları ayır",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dosyaları ayır": {
+      "main": [
+        [
+          {
+            "node": "Inbox'a yaz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inbox'a yaz": {
+      "main": [
+        [
+          {
+            "node": "Yerine taşı",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Yerine taşı": {
+      "main": [
+        [
+          {
+            "node": "Özet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Özet": {
+      "main": [
+        [
+          {
+            "node": "Yüklendi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
