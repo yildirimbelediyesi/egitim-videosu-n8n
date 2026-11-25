@@ -128,7 +128,7 @@ Kendi bilgisayarınızda:
 **1. Repoyu indirin**
 
 ```bash
-git clone <REPO_ADRESI> egitim-videosu-n8n
+git clone https://github.com/yildirimbelediyesi/egitim-videosu-n8n 
 cd egitim-videosu-n8n
 ```
 
